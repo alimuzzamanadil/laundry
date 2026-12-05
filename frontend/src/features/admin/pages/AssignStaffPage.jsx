@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from '../api';
 import { Button } from '../../../components/Button';
+import { Input } from '../../../components/Input';
+import { Modal } from '../../../components/Modal';
 
 export const AssignStaffPage = () => {
   const [orders, setOrders] = useState([]);
@@ -12,10 +14,38 @@ export const AssignStaffPage = () => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
-  useEffect(() => {
+  // Create Staff Modal state
+  const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+  const [staffForm, setStaffForm] = useState({ name: '', email: '', phone: '', password: '' });
+  const [staffSaving, setStaffSaving] = useState(false);
+  const [staffError, setStaffError] = useState('');
+
+  const loadData = () => {
     adminApi.getAllOrders().then((res) => setOrders(res.data));
     adminApi.getStaff().then((res) => setStaffList(res.data));
+  };
+
+  useEffect(() => {
+    loadData();
   }, []);
+
+  const handleCreateStaff = async (e) => {
+    e.preventDefault();
+    setStaffSaving(true);
+    setStaffError('');
+    try {
+      const res = await adminApi.createStaff(staffForm);
+      setStaffList((prev) => [...prev, res.data]);
+      setSelectedStaff(res.data.id);
+      setStaffForm({ name: '', email: '', phone: '', password: '' });
+      setIsStaffModalOpen(false);
+      setMessage(`Staff member "${res.data.name}" created and selected!`);
+    } catch (err) {
+      setStaffError(err.message);
+    } finally {
+      setStaffSaving(false);
+    }
+  };
 
   const handleAssign = async (e) => {
     e.preventDefault();
@@ -42,9 +72,14 @@ export const AssignStaffPage = () => {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Assign Pickup / Delivery Staff</h1>
-        <p className="text-sm text-slate-500 mt-1">Dispatch couriers for laundry pickup or dropoff tasks</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Assign Pickup / Delivery Staff</h1>
+          <p className="text-sm text-slate-500 mt-1">Dispatch couriers for laundry pickup or dropoff tasks</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={() => setIsStaffModalOpen(true)}>
+          + Add Delivery Staff
+        </Button>
       </div>
 
       {message && (
@@ -115,6 +150,62 @@ export const AssignStaffPage = () => {
           {loading ? 'Assigning...' : 'Dispatch Assignment'}
         </Button>
       </form>
+
+      <Modal
+        isOpen={isStaffModalOpen}
+        onClose={() => setIsStaffModalOpen(false)}
+        title="Add Delivery Staff Account"
+      >
+        <form onSubmit={handleCreateStaff} className="space-y-4">
+          {staffError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg">
+              {staffError}
+            </div>
+          )}
+          <Input
+            label="Full Name"
+            id="staff-name"
+            required
+            value={staffForm.name}
+            onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
+            placeholder="Alex Rider"
+          />
+          <Input
+            label="Email Address"
+            id="staff-email"
+            type="email"
+            required
+            value={staffForm.email}
+            onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+            placeholder="driver@laundry.com"
+          />
+          <Input
+            label="Phone Number"
+            id="staff-phone"
+            value={staffForm.phone}
+            onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
+            placeholder="+1-800-555-0199"
+          />
+          <Input
+            label="Temporary Password"
+            id="staff-password"
+            type="password"
+            required
+            minLength={6}
+            value={staffForm.password}
+            onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })}
+            placeholder="Minimum 6 characters"
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setIsStaffModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={staffSaving}>
+              {staffSaving ? 'Creating...' : 'Create Staff'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

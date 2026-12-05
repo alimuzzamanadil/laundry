@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { catalogApi } from '../api';
 import { ServiceCard } from '../components/ServiceCard';
 import { Button } from '../../../components/Button';
@@ -7,6 +7,7 @@ import { Button } from '../../../components/Button';
 export const ServicesPage = () => {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     catalogApi.getServices()
@@ -14,6 +15,10 @@ export const ServicesPage = () => {
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, []);
+
+  const handleSelectService = (service) => {
+    navigate(`/services/${service.id}/shops`, { state: { service } });
+  };
 
   return (
     <div className="space-y-8">
@@ -32,13 +37,13 @@ export const ServicesPage = () => {
       </div>
 
       <div>
-        <h2 className="text-xl font-bold text-slate-800 mb-4">Our Services & Pricing</h2>
+        <h2 className="text-xl font-bold text-slate-800 mb-4">Our Services</h2>
         {loading ? (
           <p className="text-sm text-slate-500">Loading catalog...</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {services.map((service) => (
-              <ServiceCard key={service.id} service={service} />
+              <ServiceCard key={service.id} service={service} onSelect={handleSelectService} />
             ))}
           </div>
         )}

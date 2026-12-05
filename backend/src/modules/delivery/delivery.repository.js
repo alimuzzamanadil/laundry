@@ -24,6 +24,11 @@ export const deliveryRepository = {
     return res.rows;
   },
 
+  async findById(assignmentId) {
+    const res = await query('SELECT * FROM delivery_assignments WHERE id = $1', [assignmentId]);
+    return res.rows[0];
+  },
+
   async updateStatus(assignmentId, status, notes) {
     const res = await query(
       `UPDATE delivery_assignments

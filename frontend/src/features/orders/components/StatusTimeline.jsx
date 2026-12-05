@@ -1,15 +1,15 @@
 import React from 'react';
 
 const STAGES = [
-  { key: 'PLACED', label: 'Order Placed' },
-  { key: 'PICKED_UP', label: 'Picked Up' },
-  { key: 'WASHING', label: 'Washing / Ironing' },
-  { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery' },
-  { key: 'DELIVERED', label: 'Delivered' },
+  { key: 'PENDING_PICKUP', label: 'Placed', match: ['PLACED', 'PENDING_BRANCH_ASSIGNMENT', 'PENDING_PICKUP', 'PICKUP_ASSIGNED'] },
+  { key: 'PICKED_UP', label: 'Picked Up & At Branch', match: ['PICKED_UP', 'RECEIVED_AT_BRANCH'] },
+  { key: 'PROCESSING', label: 'At Laundry Shop', match: ['SENT_TO_SHOP', 'SHOP_ACCEPTED', 'IN_PROCESS', 'WASHING', 'IRONING', 'PROCESSING', 'READY_FOR_COLLECTION'] },
+  { key: 'OUT_FOR_DELIVERY', label: 'Returning / Out for Delivery', match: ['COLLECTION_ASSIGNED', 'COLLECTED_FROM_SHOP', 'RECEIVED_AT_BRANCH_AFTER_SERVICE', 'READY_FOR_DELIVERY', 'DELIVERY_ASSIGNED', 'OUT_FOR_DELIVERY'] },
+  { key: 'DELIVERED', label: 'Delivered', match: ['DELIVERED'] },
 ];
 
 export const StatusTimeline = ({ currentStatus, timeline = [] }) => {
-  const currentIndex = STAGES.findIndex((s) => s.key === currentStatus);
+  const currentIndex = STAGES.findIndex((s) => s.match.includes(currentStatus));
 
   return (
     <div className="py-6">

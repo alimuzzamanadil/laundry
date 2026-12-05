@@ -13,12 +13,12 @@ export const ordersController = {
   }),
 
   getById: asyncHandler(async (req, res) => {
-    const order = await ordersService.getOrderDetails(req.params.id, req.user.id, req.user.role);
+    const order = await ordersService.getOrderDetails(req.params.id, req.user);
     res.status(200).json({ success: true, data: order });
   }),
 
   cancel: asyncHandler(async (req, res) => {
-    const updated = await ordersService.cancelOrder(req.params.id, req.user.id, req.user.role);
+    const updated = await ordersService.cancelOrder(req.params.id, req.user);
     res.status(200).json({ success: true, data: updated });
   }),
 };

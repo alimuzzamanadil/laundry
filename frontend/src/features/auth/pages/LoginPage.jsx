@@ -23,6 +23,12 @@ export const LoginPage = () => {
       const user = await login(email, password);
       if (user.role === 'ADMIN') {
         navigate('/admin');
+      } else if (user.role === 'BRANCH_MANAGER') {
+        navigate('/branch');
+      } else if (user.role === 'STAFF') {
+        navigate('/delivery');
+      } else if (user.role === 'SHOP_OWNER') {
+        navigate('/shop-dashboard');
       } else {
         navigate('/orders');
       }

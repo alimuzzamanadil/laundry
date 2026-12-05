@@ -41,7 +41,7 @@ export const OrderTrackingPage = () => {
           </button>
           <h1 className="text-2xl font-bold text-slate-900">Order #{order.id.slice(0, 8)}</h1>
         </div>
-        {order.status === 'PLACED' && (
+        {['PLACED', 'PENDING_PICKUP'].includes(order.status) && (
           <Button variant="danger" size="sm" onClick={handleCancel}>
             Cancel Order
           </Button>
@@ -74,10 +74,15 @@ export const OrderTrackingPage = () => {
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm space-y-3">
-          <h3 className="font-semibold text-slate-900 border-b pb-2 mb-3">Delivery Information</h3>
+          <h3 className="font-semibold text-slate-900 border-b pb-2 mb-3">Logistics & Payment</h3>
+          {order.shop_name && <p><strong>Laundry Shop:</strong> {order.shop_name}</p>}
+          {order.branch_name && <p><strong>Assigned Branch:</strong> {order.branch_name}</p>}
           <p><strong>Pickup Address:</strong> {order.pickup_address}</p>
           <p><strong>Delivery Address:</strong> {order.delivery_address}</p>
           <p><strong>Scheduled Pickup:</strong> {new Date(order.pickup_date).toLocaleString()}</p>
+          <p>
+            <strong>Payment:</strong> Cash on Delivery ({order.payment_status || 'UNPAID'})
+          </p>
           {order.notes && <p><strong>Notes:</strong> {order.notes}</p>}
         </div>
       </div>

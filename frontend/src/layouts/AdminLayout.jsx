@@ -9,8 +9,10 @@ export const AdminLayout = () => {
 
   const navLinks = [
     { label: 'Dashboard', path: '/admin' },
+    { label: 'Branches & Map', path: '/admin/branches' },
     { label: 'Manage Orders', path: '/admin/orders' },
     { label: 'Assign Staff', path: '/admin/assign' },
+    { label: 'Shop Requests', path: '/admin/shops' },
     { label: 'View Customer Portal', path: '/' },
   ];
 

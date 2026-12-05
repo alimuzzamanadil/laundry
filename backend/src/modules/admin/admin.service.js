@@ -1,5 +1,9 @@
-import { query } from '../../config/db.js';
+import bcrypt from 'bcryptjs';
+import { pool, query } from '../../config/db.js';
 import { ordersRepository } from '../orders/orders.repository.js';
+import { authRepository } from '../auth/auth.repository.js';
+import { AppError } from '../../shared/utils/AppError.js';
+import { USER_ROLES } from '../../shared/constants/orderStatus.js';
 
 export const adminService = {
   async getDashboardStats() {
@@ -63,5 +67,187 @@ export const adminService = {
       "SELECT id, name, email, phone FROM users WHERE role = 'STAFF' ORDER BY name ASC"
     );
     return res.rows;
+  },
+
+  async createStaff({ name, email, password, phone }) {
+    const existing = await authRepository.findByEmail(email);
+    if (existing) {
+      throw new AppError('Email is already registered.', 409);
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+
+    return authRepository.create({
+      name,
+      email,
+      passwordHash,
+      phone,
+      role: USER_ROLES.STAFF,
+    });
+  },
+
+  async getManagerList() {
+    const res = await query(
+      `SELECT u.id, u.name, u.email, u.phone, u.branch_id, u.is_active, b.name AS branch_name
+       FROM users u
+       LEFT JOIN branches b ON u.branch_id = b.id
+       WHERE u.role = 'BRANCH_MANAGER'
+       ORDER BY u.name ASC`
+    );
+    return res.rows;
+  },
+
+  async createManager({ name, email, password, phone, branch_id }) {
+    const existing = await authRepository.findByEmail(email);
+    if (existing) {
+      throw new AppError('Email is already registered.', 409);
+    }
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+
+    const manager = await authRepository.create({
+      name,
+      email,
+      passwordHash,
+      phone,
+      role: USER_ROLES.BRANCH_MANAGER,
+    });
+
+    if (branch_id) {
+      const { branchesRepository } = await import('../branches/branches.repository.js');
+      await branchesRepository.assignManager(branch_id, manager.id);
+      manager.branch_id = branch_id;
+    }
+
+    return manager;
+  },
+
+  async getShopRequests({ status } = {}) {
+    let sql = `
+      SELECT sh.*,
+        u.name as owner_name,
+        u.email as owner_email,
+        b.name as branch_name,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'service_id', ss.service_id,
+                'name', s.name,
+                'category', s.category,
+                'unit_type', s.unit_type,
+                'price', ss.price::float8,
+                'turnaround', ss.turnaround
+              )
+              ORDER BY s.name ASC
+            )
+            FROM shop_services ss
+            JOIN services s ON ss.service_id = s.id
+            WHERE ss.shop_id = sh.id
+          ),
+          '[]'::json
+        ) AS services
+      FROM shops sh
+      LEFT JOIN users u ON sh.owner_id = u.id
+      LEFT JOIN branches b ON sh.branch_id = b.id
+    `;
+    const params = [];
+    if (status) {
+      params.push(status);
+      sql += ` WHERE sh.status = $1`;
+    }
+    sql += ` ORDER BY CASE WHEN sh.status = 'PENDING' THEN 0 ELSE 1 END, sh.created_at DESC`;
+    const res = await query(sql, params);
+    return res.rows;
+  },
+
+  async approveShop(shopId, branchId = null) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const shopRes = await client.query(
+        `UPDATE shops
+         SET status = 'APPROVED',
+             is_active = TRUE,
+             rejection_reason = NULL,
+             branch_id = COALESCE($2, branch_id),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING *`,
+        [shopId, branchId || null]
+      );
+      const shop = shopRes.rows[0];
+      if (!shop) {
+        throw new AppError('Shop request not found', 404);
+      }
+
+      await client.query(
+        `UPDATE services
+         SET is_active = TRUE
+         WHERE id IN (SELECT service_id FROM shop_services WHERE shop_id = $1)`,
+        [shopId]
+      );
+
+      if (shop.owner_id) {
+        await client.query(
+          `UPDATE users
+           SET role = 'SHOP_OWNER', updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 AND role != 'ADMIN'`,
+          [shop.owner_id]
+        );
+      }
+
+      await client.query('COMMIT');
+      return shop;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  },
+
+  async rejectShop(shopId, reason) {
+    const res = await query(
+      `UPDATE shops
+       SET status = 'REJECTED', is_active = FALSE, rejection_reason = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING *`,
+      [shopId, reason || 'Rejected by administrator']
+    );
+    if (!res.rows[0]) {
+      throw new AppError('Shop request not found', 404);
+    }
+    return res.rows[0];
+  },
+
+  async toggleShopActive(shopId) {
+    const res = await query(
+      `UPDATE shops
+       SET is_active = NOT is_active, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND status = 'APPROVED'
+       RETURNING *`,
+      [shopId]
+    );
+    if (!res.rows[0]) {
+      throw new AppError('Approved shop not found', 404);
+    }
+    return res.rows[0];
+  },
+
+  async assignShopBranch(shopId, branchId) {
+    const res = await query(
+      `UPDATE shops
+       SET branch_id = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING *`,
+      [shopId, branchId || null]
+    );
+    if (!res.rows[0]) {
+      throw new AppError('Shop not found', 404);
+    }
+    return res.rows[0];
   },
 };
