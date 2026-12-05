@@ -5,9 +5,10 @@ import { env } from '../../config/env.js';
 let ioInstance = null;
 
 export function initSocket(httpServer) {
+  const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
   ioInstance = new Server(httpServer, {
     cors: {
-      origin: env.CORS_ORIGIN,
+      origin: allowedOrigins,
       credentials: true,
     },
   });
