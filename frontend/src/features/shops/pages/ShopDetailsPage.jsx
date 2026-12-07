@@ -11,6 +11,7 @@ export const ShopDetailsPage = () => {
 
   const preselectedService = location.state?.service || null;
   const [shop, setShop] = useState(location.state?.shop || null);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(!location.state?.shop);
 
   useEffect(() => {
@@ -20,6 +21,12 @@ export const ShopDetailsPage = () => {
         .then((res) => setShop(res.data))
         .catch((err) => console.error(err))
         .finally(() => setLoading(false));
+    }
+    if (shopId) {
+      shopsApi
+        .getShopReviews(shopId)
+        .then((res) => setReviews(res.data || []))
+        .catch(() => {});
     }
   }, [shop, shopId]);
 
@@ -184,6 +191,41 @@ export const ShopDetailsPage = () => {
             );
           })}
         </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-900">Customer Reviews ({reviews.length})</h2>
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-700">
+            <Star size={15} className="text-amber-400 fill-amber-400" />
+            {rating.toFixed(1)} avg
+          </span>
+        </div>
+
+        {reviews.length === 0 ? (
+          <p className="text-sm text-slate-500">No reviews yet. Complete an order to be the first to review {shop.name}!</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {reviews.map((rev) => (
+              <div key={rev.id} className="py-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-900">{rev.customer_name}</span>
+                  <span className="text-slate-400">{new Date(rev.created_at).toLocaleDateString()}</span>
+                </div>
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star
+                      key={n}
+                      size={14}
+                      className={n <= rev.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-200'}
+                    />
+                  ))}
+                </div>
+                {rev.comment && <p className="text-sm text-slate-600">{rev.comment}</p>}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

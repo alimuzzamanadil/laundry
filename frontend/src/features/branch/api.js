@@ -3,6 +3,9 @@ import { apiClient } from '../../lib/apiClient';
 export const branchApi = {
   // Staff management
   getStaff: () => apiClient.get('/branch-staff'),
+  getUnassignedStaff: () => apiClient.get('/branch-staff/unassigned'),
+  assignStaffToBranch: (id) => apiClient.post(`/branch-staff/${id}/assign`),
+  unassignStaffFromBranch: (id) => apiClient.post(`/branch-staff/${id}/unassign`),
   createStaff: (payload) => apiClient.post('/branch-staff', payload),
   updateStaff: (id, payload) => apiClient.patch(`/branch-staff/${id}`, payload),
 

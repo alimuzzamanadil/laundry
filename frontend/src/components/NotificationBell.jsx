@@ -1,9 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { apiClient } from '../lib/apiClient';
+import { useAuth } from '../hooks/useAuth';
+
+function resolveNotificationRoute(notif, role) {
+  const { type, reference_type, reference_id } = notif;
+
+  if (role === 'STAFF') return '/delivery';
+  if (role === 'SHOP_OWNER') return '/shop-dashboard';
+  if (role === 'CUSTOMER') {
+    if (reference_type === 'ORDER' && reference_id) return `/orders/${reference_id}`;
+    return '/orders';
+  }
+  if (role === 'BRANCH_MANAGER') {
+    if (['NEW_ORDER', 'PICKUP_RETURNED'].includes(type)) return '/branch';
+    if (['SHOP_REJECTED', 'READY_FOR_COLLECTION', 'SHOP_COLLECTION_RETURNED'].includes(type)) return '/branch/shops';
+    if (['CASH_HANDOVER_PENDING'].includes(type)) return '/branch/deliveries';
+    return '/branch';
+  }
+  if (role === 'ADMIN') {
+    if (reference_type === 'ORDER') return '/admin/orders';
+    return '/admin';
+  }
+  return '/';
+}
 
 export const NotificationBell = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -41,13 +67,18 @@ export const NotificationBell = () => {
     };
   }, []);
 
-  const handleMarkRead = async (id) => {
-    try {
-      await apiClient.patch(`/notifications/${id}/read`);
-      await loadNotifications();
-    } catch {
-      // ignore
+  const handleNotificationClick = async (notif) => {
+    if (!notif.is_read) {
+      try {
+        await apiClient.patch(`/notifications/${notif.id}/read`);
+        await loadNotifications();
+      } catch {
+        // ignore
+      }
     }
+    setOpen(false);
+    const targetPath = resolveNotificationRoute(notif, user?.role);
+    navigate(targetPath);
   };
 
   const handleMarkAllRead = async () => {
@@ -97,19 +128,20 @@ export const NotificationBell = () => {
               <p className="p-4 text-xs text-slate-500 text-center">No notifications yet.</p>
             ) : (
               notifications.map((n) => (
-                <div
+                <button
                   key={n.id}
-                  onClick={() => !n.is_read && handleMarkRead(n.id)}
-                  className={`p-3 text-xs cursor-pointer transition ${
+                  type="button"
+                  onClick={() => handleNotificationClick(n)}
+                  className={`w-full text-left p-3 text-xs cursor-pointer transition hover:bg-slate-50 ${
                     n.is_read ? 'bg-white text-slate-500' : 'bg-primary-50/40 text-slate-800'
                   }`}
                 >
                   <p className="font-semibold">{n.title}</p>
                   <p className="mt-0.5">{n.message}</p>
                   <p className="text-[10px] text-slate-400 mt-1">
-                    {new Date(n.created_at).toLocaleString()}
+                    {new Date(n.created_at).toLocaleString()} • Click to open →
                   </p>
-                </div>
+                </button>
               ))
             )}
           </div>

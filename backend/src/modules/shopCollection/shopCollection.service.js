@@ -1,6 +1,7 @@
 import { pool, query } from '../../config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { ORDER_STATUS } from '../../shared/constants/orderStatus.js';
+import { emitToUser } from '../../shared/utils/socket.js';
 
 export const shopCollectionService = {
   async getReadyForCollection(branchId) {
@@ -123,13 +124,15 @@ export const shopCollectionService = {
         );
       }
 
-      await client.query(
+      const notifRes = await client.query(
         `INSERT INTO notifications (user_id, title, message, type, reference_type, reference_id)
-         VALUES ($1, 'New Shop Collection Task', $2, 'SHOP_COLLECTION', 'ASSIGNMENT', $3)`,
+         VALUES ($1, 'New Shop Collection Task', $2, 'SHOP_COLLECTION', 'ASSIGNMENT', $3)
+         RETURNING *`,
         [staffId, `You have been assigned ${orderIds.length} shop collection order(s).`, assignment.id]
       );
 
       await client.query('COMMIT');
+      emitToUser(staffId, 'notification', notifRes.rows[0]);
       return assignment;
     } catch (err) {
       await client.query('ROLLBACK');

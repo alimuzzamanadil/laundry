@@ -12,7 +12,10 @@ const router = Router();
 router.use(authenticate, authorize(USER_ROLES.ADMIN, USER_ROLES.BRANCH_MANAGER), requireBranchScope);
 
 router.get('/', deliveryStaffController.list);
+router.get('/unassigned', deliveryStaffController.listUnassigned);
 router.post('/', validate(createBranchStaffSchema), deliveryStaffController.create);
+router.post('/:id/assign', deliveryStaffController.assignToBranch);
+router.post('/:id/unassign', deliveryStaffController.unassignFromBranch);
 router.patch('/:id', validate(updateBranchStaffSchema), deliveryStaffController.update);
 
 export default router;

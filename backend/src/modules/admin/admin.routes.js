@@ -14,6 +14,12 @@ const createManagerSchema = z.object({
   branch_id: z.string().uuid().optional().nullable().or(z.literal('')),
 });
 
+const deliveryPricingSchema = z.object({
+  per_km_rate: z.coerce.number().min(0, 'Per-km rate cannot be negative'),
+  base_fee: z.coerce.number().min(0).optional().default(0),
+  min_fee: z.coerce.number().min(0).optional().default(0),
+});
+
 const router = Router();
 
 router.use(authenticate, authorize('ADMIN'));
@@ -30,5 +36,7 @@ router.patch('/shops/:id/approve', adminController.approveShop);
 router.patch('/shops/:id/reject', adminController.rejectShop);
 router.patch('/shops/:id/toggle-active', adminController.toggleShopActive);
 router.patch('/shops/:id/branch', adminController.assignShopBranch);
+router.get('/delivery-pricing', adminController.getDeliveryPricing);
+router.patch('/delivery-pricing', validate(deliveryPricingSchema), adminController.updateDeliveryPricing);
 
 export default router;

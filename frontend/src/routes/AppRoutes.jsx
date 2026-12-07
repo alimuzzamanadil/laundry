@@ -19,10 +19,10 @@ import { OrderHistoryPage } from '../features/orders/pages/OrderHistoryPage';
 import { OrderTrackingPage } from '../features/orders/pages/OrderTrackingPage';
 import { DashboardPage } from '../features/admin/pages/DashboardPage';
 import { ManageOrdersPage } from '../features/admin/pages/ManageOrdersPage';
-import { AssignStaffPage } from '../features/admin/pages/AssignStaffPage';
 import { ShopRequestsPage } from '../features/admin/pages/ShopRequestsPage';
 import { ManageBranchesPage } from '../features/admin/pages/ManageBranchesPage';
 import { BranchPickupsPage } from '../features/branch/pages/BranchPickupsPage';
+import { BranchDetailsPage } from '../features/branch/pages/BranchDetailsPage';
 import { BranchShopLogisticsPage } from '../features/branch/pages/BranchShopLogisticsPage';
 import { BranchDeliveriesCashPage } from '../features/branch/pages/BranchDeliveriesCashPage';
 import { BranchStaffPage } from '../features/branch/pages/BranchStaffPage';
@@ -63,6 +63,7 @@ export const AppRoutes = () => {
       <Route element={<ProtectedRoute allowedRoles={['BRANCH_MANAGER', 'ADMIN']} />}>
         <Route path="/branch" element={<BranchLayout />}>
           <Route index element={<BranchPickupsPage />} />
+          <Route path="details" element={<BranchDetailsPage />} />
           <Route path="shops" element={<BranchShopLogisticsPage />} />
           <Route path="deliveries" element={<BranchDeliveriesCashPage />} />
           <Route path="staff" element={<BranchStaffPage />} />
@@ -75,7 +76,6 @@ export const AppRoutes = () => {
           <Route index element={<DashboardPage />} />
           <Route path="branches" element={<ManageBranchesPage />} />
           <Route path="orders" element={<ManageOrdersPage />} />
-          <Route path="assign" element={<AssignStaffPage />} />
           <Route path="shops" element={<ShopRequestsPage />} />
         </Route>
       </Route>

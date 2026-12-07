@@ -1,23 +1,54 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from '../api';
+import { Button } from '../../../components/Button';
+import { Input } from '../../../components/Input';
 
 export const DashboardPage = () => {
   const [stats, setStats] = useState(null);
   const [report, setReport] = useState(null);
+  const [pricingForm, setPricingForm] = useState({ per_km_rate: '1.50', base_fee: '0.00', min_fee: '1.00' });
+  const [savingPricing, setSavingPricing] = useState(false);
+  const [pricingMsg, setPricingMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       adminApi.getDashboardStats(),
       adminApi.getPlatformReport().catch(() => ({ data: null })),
+      adminApi.getDeliveryPricing().catch(() => ({ data: null })),
     ])
-      .then(([statsRes, reportRes]) => {
+      .then(([statsRes, reportRes, pricingRes]) => {
         setStats(statsRes.data);
         setReport(reportRes.data);
+        if (pricingRes?.data) {
+          setPricingForm({
+            per_km_rate: String(pricingRes.data.per_km_rate ?? 1.5),
+            base_fee: String(pricingRes.data.base_fee ?? 0),
+            min_fee: String(pricingRes.data.min_fee ?? 1),
+          });
+        }
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, []);
+
+  const handleSavePricing = async (e) => {
+    e.preventDefault();
+    setSavingPricing(true);
+    setPricingMsg('');
+    try {
+      await adminApi.updateDeliveryPricing({
+        per_km_rate: Number(pricingForm.per_km_rate),
+        base_fee: Number(pricingForm.base_fee || 0),
+        min_fee: Number(pricingForm.min_fee || 0),
+      });
+      setPricingMsg('System distance-based delivery pricing updated.');
+    } catch (err) {
+      setPricingMsg(err.message);
+    } finally {
+      setSavingPricing(false);
+    }
+  };
 
   if (loading) return <p className="text-sm text-slate-500">Loading dashboard metrics...</p>;
 
@@ -50,6 +81,46 @@ export const DashboardPage = () => {
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Registered Customers</p>
           <p className="text-3xl font-extrabold text-slate-900 mt-2">{stats?.totalCustomers || 0}</p>
         </div>
+      </div>
+
+      <div className="bg-white p-6 border border-slate-200 rounded-xl shadow-sm space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-slate-800">System Delivery Pricing (Distance-Based)</h2>
+          <p className="text-xs text-slate-500">
+            Configure the platform-wide per-kilometer delivery charge calculated from the selected shop to the customer&apos;s pickup location.
+          </p>
+        </div>
+        {pricingMsg && <p className="text-xs font-medium text-emerald-700">{pricingMsg}</p>}
+        <form onSubmit={handleSavePricing} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <Input
+            label="Rate Per KM ($)"
+            type="number"
+            step="0.01"
+            min="0"
+            value={pricingForm.per_km_rate}
+            onChange={(e) => setPricingForm({ ...pricingForm, per_km_rate: e.target.value })}
+            required
+          />
+          <Input
+            label="Base Fee ($)"
+            type="number"
+            step="0.01"
+            min="0"
+            value={pricingForm.base_fee}
+            onChange={(e) => setPricingForm({ ...pricingForm, base_fee: e.target.value })}
+          />
+          <Input
+            label="Minimum Fee ($)"
+            type="number"
+            step="0.01"
+            min="0"
+            value={pricingForm.min_fee}
+            onChange={(e) => setPricingForm({ ...pricingForm, min_fee: e.target.value })}
+          />
+          <Button type="submit" size="sm" disabled={savingPricing}>
+            {savingPricing ? 'Saving...' : 'Save Delivery Rate'}
+          </Button>
+        </form>
       </div>
 
       {report?.branchPerformance?.length > 0 && (

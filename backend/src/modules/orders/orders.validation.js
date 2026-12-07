@@ -12,6 +12,7 @@ export const createOrderSchema = z
     delivery_lat: z.coerce.number().min(-90).max(90).optional(),
     delivery_lng: z.coerce.number().min(-180).max(180).optional(),
     pickup_date: z.string().min(1, 'Pickup date is required'),
+    delivery_date: z.string().optional().nullable(),
     notes: z.string().optional(),
     items: z
       .array(

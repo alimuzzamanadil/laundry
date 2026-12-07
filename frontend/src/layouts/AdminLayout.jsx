@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from '../components/Button';
+import { NotificationBell } from '../components/NotificationBell';
 
 export const AdminLayout = () => {
   const { user, logout } = useAuth();
@@ -11,7 +12,6 @@ export const AdminLayout = () => {
     { label: 'Dashboard', path: '/admin' },
     { label: 'Branches & Map', path: '/admin/branches' },
     { label: 'Manage Orders', path: '/admin/orders' },
-    { label: 'Assign Staff', path: '/admin/assign' },
     { label: 'Shop Requests', path: '/admin/shops' },
     { label: 'View Customer Portal', path: '/' },
   ];
@@ -57,9 +57,20 @@ export const AdminLayout = () => {
         </div>
       </aside>
 
-      <main className="flex-1 p-8 overflow-y-auto">
-        <Outlet />
-      </main>
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="bg-white border-b border-slate-200 px-8 h-14 flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            System Admin Workspace
+          </span>
+          <div className="flex items-center gap-3">
+            <NotificationBell />
+            <span className="text-xs font-medium text-slate-600">{user?.name}</span>
+          </div>
+        </header>
+        <main className="flex-1 p-8 overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 };

@@ -2,6 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { deliveryApi } from '../api';
 import { DeliveryTaskCard } from '../components/DeliveryTaskCard';
 import { Button } from '../../../components/Button';
+import { Modal } from '../../../components/Modal';
+import { Input } from '../../../components/Input';
 
 const FILTERS = [
   { key: 'ALL', label: 'All Tasks' },
@@ -19,6 +21,10 @@ export const DeliveryTasksPage = () => {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState('');
+  const [cashModalItem, setCashModalItem] = useState(null);
+  const [cashAmount, setCashAmount] = useState('');
+  const [cashNotes, setCashNotes] = useState('');
+  const [submittingCash, setSubmittingCash] = useState(false);
 
   const fetchTasks = useCallback(async () => {
     setLoading(true);
@@ -120,20 +126,34 @@ export const DeliveryTasksPage = () => {
     }
   };
 
-  const handleCompleteDelivery = async (itemId, expectedAmount) => {
-    const input = window.prompt(`Enter cash amount collected (Expected: $${Number(expectedAmount).toFixed(2)}):`, String(expectedAmount));
-    if (input === null) return;
-    const collected_amount = Number(input);
+  const openCashModal = (item) => {
+    setError('');
+    setCashModalItem(item);
+    setCashAmount(Number(item.total_amount || 0).toFixed(2));
+    setCashNotes('');
+  };
+
+  const handleConfirmCashDelivery = async (e) => {
+    e.preventDefault();
+    if (!cashModalItem) return;
+    const collected_amount = Number(cashAmount);
     if (Number.isNaN(collected_amount) || collected_amount < 0) {
       setError('Please enter a valid non-negative cash amount.');
       return;
     }
+    setSubmittingCash(true);
     setError('');
     try {
-      await deliveryApi.completeCustomerDelivery(itemId, { collected_amount });
+      await deliveryApi.completeCustomerDelivery(cashModalItem.item_id, {
+        collected_amount,
+        notes: cashNotes.trim() || undefined,
+      });
+      setCashModalItem(null);
       await fetchTasks();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSubmittingCash(false);
     }
   };
 
@@ -208,7 +228,7 @@ export const DeliveryTasksPage = () => {
                       )}
                       {(item.order_status === 'DELIVERY_ASSIGNED' || item.order_status === 'OUT_FOR_DELIVERY') && (
                         <>
-                          <Button size="sm" onClick={() => handleCompleteDelivery(item.item_id, item.total_amount)}>
+                          <Button size="sm" onClick={() => openCashModal(item)}>
                             Deliver & Collect Cash
                           </Button>
                           <Button size="sm" variant="danger" onClick={() => handleFailDelivery(item.item_id)}>
@@ -376,6 +396,61 @@ export const DeliveryTasksPage = () => {
           ))}
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(cashModalItem)}
+        onClose={() => setCashModalItem(null)}
+        title="Confirm Delivery & Cash Collection"
+      >
+        {cashModalItem && (
+          <form onSubmit={handleConfirmCashDelivery} className="space-y-4">
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1">
+              <p className="font-semibold text-slate-900 text-sm">
+                Order #{cashModalItem.order_id.slice(0, 8)} — {cashModalItem.customer_name}
+              </p>
+              <p className="text-slate-600">{cashModalItem.delivery_address}</p>
+              <p className="text-slate-700 pt-1">
+                Expected Cash Amount:{' '}
+                <strong className="text-primary-700 text-sm">
+                  ${Number(cashModalItem.total_amount || 0).toFixed(2)}
+                </strong>
+              </p>
+            </div>
+
+            <Input
+              label="Cash Collected ($)"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value={cashAmount}
+              onChange={(e) => setCashAmount(e.target.value)}
+            />
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
+                Delivery Notes (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={cashNotes}
+                onChange={(e) => setCashNotes(e.target.value)}
+                placeholder="e.g. Handed over to customer, exact cash received"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCashModalItem(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={submittingCash}>
+                {submittingCash ? 'Recording...' : 'Confirm Delivery & Record Cash'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };

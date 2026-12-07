@@ -20,7 +20,75 @@ export const deliveryStaffService = {
        ORDER BY u.name ASC`,
       params
     );
+    return res.rows.map((row) => ({
+      ...row,
+      availability: row.active_assignments > 0 ? 'BUSY' : 'FREE',
+    }));
+  },
+
+  async listUnassigned() {
+    const res = await query(
+      `SELECT id, name, email, phone, vehicle_type, is_active, created_at
+       FROM users
+       WHERE role = 'STAFF' AND branch_id IS NULL AND is_active = TRUE
+       ORDER BY name ASC`
+    );
     return res.rows;
+  },
+
+  async assignToBranch(staffId, branchId) {
+    if (!branchId) throw new AppError('Branch ID is required.', 400);
+    const check = await query(
+      `SELECT id, branch_id, role, is_active FROM users WHERE id = $1 AND role = 'STAFF'`,
+      [staffId]
+    );
+    const target = check.rows[0];
+    if (!target) throw new AppError('Delivery staff member not found.', 404);
+    if (target.is_active === false) {
+      throw new AppError('Cannot assign an inactive staff member.', 400);
+    }
+    if (target.branch_id && target.branch_id !== branchId) {
+      throw new AppError('Staff member is already assigned to another branch.', 409);
+    }
+
+    const res = await query(
+      `UPDATE users
+       SET branch_id = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING id, name, email, phone, role, branch_id, vehicle_type, is_active`,
+      [staffId, branchId]
+    );
+    return res.rows[0];
+  },
+
+  async unassignFromBranch(staffId, branchId) {
+    const check = await query(
+      `SELECT id, branch_id, role FROM users WHERE id = $1 AND role = 'STAFF'`,
+      [staffId]
+    );
+    const target = check.rows[0];
+    if (!target) throw new AppError('Delivery staff member not found.', 404);
+    if (branchId && target.branch_id !== branchId) {
+      throw new AppError('Forbidden: Staff member belongs to another branch.', 403);
+    }
+
+    const activeRes = await query(
+      `SELECT COUNT(*)::int AS cnt FROM logistics_assignments
+       WHERE staff_id = $1 AND status IN ('ASSIGNED', 'IN_PROGRESS')`,
+      [staffId]
+    );
+    if (activeRes.rows[0].cnt > 0) {
+      throw new AppError('Cannot unassign staff while they have active in-progress tasks.', 400);
+    }
+
+    const res = await query(
+      `UPDATE users
+       SET branch_id = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING id, name, email, phone, role, branch_id, vehicle_type, is_active`,
+      [staffId]
+    );
+    return res.rows[0];
   },
 
   async createForBranch(branchId, data) {

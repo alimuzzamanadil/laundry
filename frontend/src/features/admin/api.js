@@ -19,4 +19,6 @@ export const adminApi = {
   createBranch: (payload) => apiClient.post('/branches', payload),
   updateBranch: (id, payload) => apiClient.patch(`/branches/${id}`, payload),
   assignBranchManager: (id, managerId) => apiClient.patch(`/branches/${id}/manager`, { manager_id: managerId }),
+  getDeliveryPricing: () => apiClient.get('/admin/delivery-pricing'),
+  updateDeliveryPricing: (payload) => apiClient.patch('/admin/delivery-pricing', payload),
 };

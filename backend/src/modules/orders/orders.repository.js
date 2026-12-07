@@ -14,6 +14,9 @@ export const ordersRepository = {
     deliveryLat,
     deliveryLng,
     pickupDate,
+    deliveryDate = null,
+    distanceKm = null,
+    deliveryFee = 0,
     notes,
     items,
     totalAmount,
@@ -27,9 +30,9 @@ export const ordersRepository = {
            user_id, shop_id, branch_id, status, total_amount,
            pickup_address_id, pickup_address, delivery_address,
            pickup_lat, pickup_lng, delivery_lat, delivery_lng,
-           pickup_date, notes
+           pickup_date, delivery_date, distance_km, delivery_fee, notes
          )
-         VALUES ($1, $2, $3, 'PENDING_PICKUP', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         VALUES ($1, $2, $3, 'PENDING_PICKUP', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING *`,
         [
           userId,
@@ -44,6 +47,9 @@ export const ordersRepository = {
           deliveryLat ?? pickupLat,
           deliveryLng ?? pickupLng,
           pickupDate,
+          deliveryDate,
+          distanceKm,
+          deliveryFee,
           notes || null,
         ]
       );
@@ -154,10 +160,16 @@ export const ordersRepository = {
       [orderId]
     );
 
+    const reviewRes = await query(
+      `SELECT id, rating, comment, created_at FROM shop_reviews WHERE order_id = $1`,
+      [orderId]
+    );
+
     return {
       ...orderRes.rows[0],
       items: itemsRes.rows,
       timeline: historyRes.rows,
+      review: reviewRes.rows[0] || null,
     };
   },
 

@@ -11,7 +11,11 @@ const SHOP_SERVICES_SELECT = `
           'category', s.category,
           'unit_type', s.unit_type,
           'price', ss.price::float8,
-          'turnaround', ss.turnaround
+          'turnaround', ss.turnaround,
+          'min_quantity', ss.min_quantity::float8,
+          'processing_hours', ss.processing_hours,
+          'daily_capacity', ss.daily_capacity,
+          'is_temporarily_unavailable', ss.is_temporarily_unavailable
         )
         ORDER BY s.name ASC
       )
@@ -24,7 +28,7 @@ const SHOP_SERVICES_SELECT = `
 `;
 
 export const shopsRepository = {
-  async findAll({ serviceId, search } = {}) {
+  async findAll({ serviceId, search, area, minRating } = {}) {
     let sql = `
       SELECT sh.*, ${SHOP_SERVICES_SELECT}
       FROM shops sh
@@ -38,6 +42,16 @@ export const shopsRepository = {
         SELECT 1 FROM shop_services ss2
         WHERE ss2.shop_id = sh.id AND ss2.service_id = $${params.length} AND ss2.is_active = TRUE
       )`;
+    }
+
+    if (area) {
+      params.push(area);
+      sql += ` AND (LOWER(COALESCE(sh.area, '')) = LOWER($${params.length}) OR sh.location ILIKE '%' || $${params.length} || '%')`;
+    }
+
+    if (minRating !== undefined && minRating !== '' && !Number.isNaN(Number(minRating))) {
+      params.push(Number(minRating));
+      sql += ` AND sh.rating >= $${params.length}`;
     }
 
     if (search) {
@@ -73,14 +87,50 @@ export const shopsRepository = {
     return res.rows[0] || null;
   },
 
-  async findOrdersByShopId(shopId) {
+  async findOrdersByShopId(shopId, { search, status, date } = {}) {
+    const params = [shopId];
+    let filters = '';
+    if (status) {
+      params.push(status);
+      filters += ` AND o.status = $${params.length}`;
+    }
+    if (date) {
+      params.push(date);
+      filters += ` AND (o.pickup_date::date = $${params.length}::date OR o.delivery_date::date = $${params.length}::date)`;
+    }
+    if (search) {
+      params.push(`%${search}%`);
+      filters += ` AND (o.id::text ILIKE $${params.length} OR u.name ILIKE $${params.length})`;
+    }
+
     const res = await query(
-      `SELECT o.*, u.name as customer_name, u.email as customer_email, u.phone as customer_phone
+      `SELECT o.*,
+              u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
+              b.name AS branch_name, b.phone AS branch_phone,
+              COALESCE(
+                (
+                  SELECT json_agg(
+                    json_build_object(
+                      'service_id', oi.service_id,
+                      'name', s.name,
+                      'unit_type', s.unit_type,
+                      'quantity', oi.quantity::float8,
+                      'unit_price', oi.unit_price::float8,
+                      'subtotal', oi.subtotal::float8
+                    )
+                  )
+                  FROM order_items oi
+                  JOIN services s ON oi.service_id = s.id
+                  WHERE oi.order_id = o.id
+                ),
+                '[]'::json
+              ) AS items
        FROM orders o
        JOIN users u ON o.user_id = u.id
-       WHERE o.shop_id = $1
+       LEFT JOIN branches b ON o.branch_id = b.id
+       WHERE o.shop_id = $1 ${filters}
        ORDER BY o.created_at DESC`,
-      [shopId]
+      params
     );
     return res.rows;
   },
@@ -256,7 +306,22 @@ export const shopsRepository = {
     return res.rows[0] || null;
   },
 
-  async upsertShopService(shopId, { service_id, name, description, category, unit_type, price, turnaround }) {
+  async upsertShopService(
+    shopId,
+    {
+      service_id,
+      name,
+      description,
+      category,
+      unit_type,
+      price,
+      turnaround,
+      min_quantity = 1,
+      processing_hours = 24,
+      daily_capacity = null,
+      is_temporarily_unavailable = false,
+    }
+  ) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -282,12 +347,30 @@ export const shopsRepository = {
       }
 
       const res = await client.query(
-        `INSERT INTO shop_services (shop_id, service_id, price, turnaround, is_active)
-         VALUES ($1, $2, $3, $4, TRUE)
+        `INSERT INTO shop_services (
+           shop_id, service_id, price, turnaround, min_quantity, processing_hours, daily_capacity, is_temporarily_unavailable, is_active
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)
          ON CONFLICT (shop_id, service_id)
-         DO UPDATE SET price = EXCLUDED.price, turnaround = EXCLUDED.turnaround, is_active = TRUE
+         DO UPDATE SET
+           price = EXCLUDED.price,
+           turnaround = EXCLUDED.turnaround,
+           min_quantity = EXCLUDED.min_quantity,
+           processing_hours = EXCLUDED.processing_hours,
+           daily_capacity = EXCLUDED.daily_capacity,
+           is_temporarily_unavailable = EXCLUDED.is_temporarily_unavailable,
+           is_active = TRUE
          RETURNING *`,
-        [shopId, targetServiceId, price, turnaround || '24 hrs']
+        [
+          shopId,
+          targetServiceId,
+          price,
+          turnaround || '24 hrs',
+          min_quantity ?? 1,
+          processing_hours ?? 24,
+          daily_capacity ?? null,
+          Boolean(is_temporarily_unavailable),
+        ]
       );
 
       await client.query('COMMIT');
@@ -309,5 +392,49 @@ export const shopsRepository = {
       [shopId, serviceId]
     );
     return res.rows[0] || null;
+  },
+
+  async findReviewsByShopId(shopId) {
+    const res = await query(
+      `SELECT r.id, r.shop_id, r.order_id, r.rating, r.comment, r.created_at,
+              u.name AS customer_name
+       FROM shop_reviews r
+       JOIN users u ON r.user_id = u.id
+       WHERE r.shop_id = $1
+       ORDER BY r.created_at DESC`,
+      [shopId]
+    );
+    return res.rows;
+  },
+
+  async createReview({ shopId, userId, orderId, rating, comment }) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const inserted = await client.query(
+        `INSERT INTO shop_reviews (shop_id, user_id, order_id, rating, comment)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING *`,
+        [shopId, userId, orderId, rating, comment || null]
+      );
+
+      await client.query(
+        `UPDATE shops
+         SET rating = (SELECT ROUND(AVG(rating)::numeric, 1) FROM shop_reviews WHERE shop_id = $1),
+             review_count = (SELECT COUNT(*)::int FROM shop_reviews WHERE shop_id = $1),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [shopId]
+      );
+
+      await client.query('COMMIT');
+      return inserted.rows[0];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   },
 };

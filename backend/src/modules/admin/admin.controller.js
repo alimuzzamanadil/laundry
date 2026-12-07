@@ -62,4 +62,14 @@ export const adminController = {
     const shop = await adminService.assignShopBranch(req.params.id, req.body?.branch_id || null);
     res.status(200).json({ success: true, data: shop });
   }),
+
+  getDeliveryPricing: asyncHandler(async (req, res) => {
+    const pricing = await adminService.getDeliveryPricing();
+    res.status(200).json({ success: true, data: pricing });
+  }),
+
+  updateDeliveryPricing: asyncHandler(async (req, res) => {
+    const pricing = await adminService.updateDeliveryPricing(req.body, req.user.id);
+    res.status(200).json({ success: true, data: pricing });
+  }),
 };

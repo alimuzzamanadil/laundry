@@ -18,7 +18,12 @@ export const PlaceOrderPage = () => {
     setError('');
     try {
       const res = await ordersApi.createOrder(orderData);
-      navigate(`/orders/${res.data.id}`);
+      navigate(`/orders/${res.data.id}`, {
+        state: {
+          justPlaced: true,
+          estimatedPickupWindow: res.estimated_pickup_window || '9:00 AM - 12:00 PM',
+        },
+      });
     } catch (err) {
       setError(err.message);
     } finally {

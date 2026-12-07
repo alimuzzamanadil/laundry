@@ -2,6 +2,7 @@ import { pool, query } from '../../config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { ORDER_STATUS } from '../../shared/constants/orderStatus.js';
 import { shopsRepository } from '../shops/shops.repository.js';
+import { emitToUser } from '../../shared/utils/socket.js';
 
 export const shopProcessingService = {
   async getOrdersAtBranch(branchId) {
@@ -213,15 +214,21 @@ export const shopProcessingService = {
         [orderId, status, notes || `Updated by ${shop.name} to ${status}`, ownerId]
       );
 
+      let createdNotif = null;
       if (status === ORDER_STATUS.READY_FOR_COLLECTION && ord.manager_id) {
-        await client.query(
+        const notifRes = await client.query(
           `INSERT INTO notifications (user_id, title, message, type, reference_type, reference_id)
-           VALUES ($1, 'Order Ready for Collection', $2, 'READY_FOR_COLLECTION', 'ORDER', $3)`,
+           VALUES ($1, 'Order Ready for Collection', $2, 'READY_FOR_COLLECTION', 'ORDER', $3)
+           RETURNING *`,
           [ord.manager_id, `Order #${orderId.slice(0, 8)} is completed at ${shop.name} and ready for collection.`, orderId]
         );
+        createdNotif = notifRes.rows[0];
       }
 
       await client.query('COMMIT');
+      if (createdNotif) {
+        emitToUser(ord.manager_id, 'notification', createdNotif);
+      }
       return { id: orderId, status };
     } catch (err) {
       await client.query('ROLLBACK');

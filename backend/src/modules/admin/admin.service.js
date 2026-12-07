@@ -250,4 +250,32 @@ export const adminService = {
     }
     return res.rows[0];
   },
+
+  async getDeliveryPricing() {
+    const res = await query(`SELECT value, updated_at FROM platform_settings WHERE key = 'delivery_pricing'`);
+    return (
+      res.rows[0]?.value || {
+        per_km_rate: 1.5,
+        base_fee: 0,
+        min_fee: 1,
+      }
+    );
+  },
+
+  async updateDeliveryPricing({ per_km_rate, base_fee = 0, min_fee = 0 }, actorId) {
+    const payload = {
+      per_km_rate: Number(per_km_rate),
+      base_fee: Number(base_fee),
+      min_fee: Number(min_fee),
+    };
+    const res = await query(
+      `INSERT INTO platform_settings (key, value, updated_by, updated_at)
+       VALUES ('delivery_pricing', $1::jsonb, $2, CURRENT_TIMESTAMP)
+       ON CONFLICT (key) DO UPDATE
+       SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
+       RETURNING value`,
+      [JSON.stringify(payload), actorId]
+    );
+    return res.rows[0].value;
+  },
 };

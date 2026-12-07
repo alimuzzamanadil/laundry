@@ -4,6 +4,7 @@ import {
   validateGeoJsonPolygon,
   isPointInPolygon,
   doPolygonsOverlap,
+  calculateDistanceKm,
 } from '../src/shared/utils/geoUtils.js';
 
 const boxA = {
@@ -64,4 +65,10 @@ test('Geo: isPointInPolygon routes interior point and rejects exterior point', (
 test('Geo: doPolygonsOverlap detects overlap and non-overlap accurately', () => {
   assert.equal(doPolygonsOverlap(boxA, boxCOverlapping), true);
   assert.equal(doPolygonsOverlap(boxA, boxBNonOverlapping), false);
+});
+
+test('Geo: calculateDistanceKm computes 0 for same point and accurate Haversine distance', () => {
+  assert.equal(calculateDistanceKm(23.8103, 90.4125, 23.8103, 90.4125), 0);
+  const dist = calculateDistanceKm(23.8103, 90.4125, 23.8603, 90.4125);
+  assert.ok(dist > 5 && dist < 6, `Expected ~5.56 km, got ${dist}`);
 });

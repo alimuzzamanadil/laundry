@@ -76,6 +76,7 @@ export const BranchStaffPage = () => {
               <tr>
                 <th className="px-6 py-3">Staff Member</th>
                 <th className="px-6 py-3">Vehicle</th>
+                <th className="px-6 py-3">Availability</th>
                 <th className="px-6 py-3">Active Tasks</th>
                 <th className="px-6 py-3">Status</th>
                 <th className="px-6 py-3 text-right">Action</th>
@@ -89,6 +90,15 @@ export const BranchStaffPage = () => {
                     <p className="text-xs text-slate-500">{m.email} • {m.phone || 'No phone'}</p>
                   </td>
                   <td className="px-6 py-4 text-slate-600">{m.vehicle_type || 'Standard'}</td>
+                  <td className="px-6 py-4">
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                      (m.availability || (m.active_assignments > 0 ? 'BUSY' : 'FREE')) === 'FREE'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {m.availability || (m.active_assignments > 0 ? 'BUSY' : 'FREE')}
+                    </span>
+                  </td>
                   <td className="px-6 py-4 font-semibold text-slate-800">{m.active_assignments}</td>
                   <td className="px-6 py-4">
                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${m.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>

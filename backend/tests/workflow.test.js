@@ -6,6 +6,7 @@ import { createBranchSchema } from '../src/modules/branches/branches.validation.
 import { createPickupAssignmentSchema } from '../src/modules/pickup/pickup.validation.js';
 import { completeCustomerDeliverySchema } from '../src/modules/delivery/delivery.validation.js';
 import { verifyHandoverSchema } from '../src/modules/payments/payments.validation.js';
+import { shopsService } from '../src/modules/shops/shops.service.js';
 
 test('Workflow: order lifecycle has valid forward transitions and terminal states', () => {
   assert.deepEqual(ORDER_STATUS_TRANSITIONS[ORDER_STATUS.DELIVERED], []);
@@ -85,4 +86,11 @@ test('Branches validation: requires valid GeoJSON Polygon', () => {
     },
   });
   assert.equal(validBranch.success, true);
+});
+
+test('Shops turnaround: parses hours and days into minimum turnaround days', () => {
+  assert.equal(shopsService._parseTurnaroundDays('24 hrs'), 1);
+  assert.equal(shopsService._parseTurnaroundDays('36 hrs'), 2);
+  assert.equal(shopsService._parseTurnaroundDays('48 hrs'), 2);
+  assert.equal(shopsService._parseTurnaroundDays('3 days'), 3);
 });
