@@ -2,6 +2,7 @@ import { pool, query } from '../../config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { ORDER_STATUS } from '../../shared/constants/orderStatus.js';
 import { auditLogsService } from '../auditLogs/auditLogs.service.js';
+import { emitToUser } from '../../shared/utils/socket.js';
 
 export const pickupService = {
   async getPendingPickups(branchId) {
@@ -127,9 +128,10 @@ export const pickupService = {
         );
       }
 
-      await client.query(
+      const notifRes = await client.query(
         `INSERT INTO notifications (user_id, title, message, type, reference_type, reference_id)
-         VALUES ($1, 'New Pickup Assignment', $2, 'PICKUP_ASSIGNMENT', 'ASSIGNMENT', $3)`,
+         VALUES ($1, 'New Pickup Assignment', $2, 'PICKUP_ASSIGNMENT', 'ASSIGNMENT', $3)
+         RETURNING *`,
         [staffId, `You have been assigned ${orderIds.length} pickup order(s).`, assignment.id]
       );
 
@@ -147,6 +149,7 @@ export const pickupService = {
       );
 
       await client.query('COMMIT');
+      emitToUser(staffId, 'notification', notifRes.rows[0]);
       return assignment;
     } catch (err) {
       await client.query('ROLLBACK');

@@ -1,4 +1,5 @@
 import { pool, query } from '../../config/db.js';
+import { emitToUser } from '../../shared/utils/socket.js';
 
 export const ordersRepository = {
   async createWithItems({
@@ -75,10 +76,12 @@ export const ordersRepository = {
         [order.id, branchId, totalAmount]
       );
 
+      let managerNotif = null;
       if (branchManagerId) {
-        await client.query(
+        const nRes = await client.query(
           `INSERT INTO notifications (user_id, title, message, type, reference_type, reference_id)
-           VALUES ($1, $2, $3, 'NEW_ORDER', 'ORDER', $4)`,
+           VALUES ($1, $2, $3, 'NEW_ORDER', 'ORDER', $4)
+           RETURNING *`,
           [
             branchManagerId,
             'New Pickup Order Assigned',
@@ -86,9 +89,13 @@ export const ordersRepository = {
             order.id,
           ]
         );
+        managerNotif = nRes.rows[0];
       }
 
       await client.query('COMMIT');
+      if (managerNotif) {
+        emitToUser(branchManagerId, 'notification', managerNotif);
+      }
       return order;
     } catch (err) {
       await client.query('ROLLBACK');
