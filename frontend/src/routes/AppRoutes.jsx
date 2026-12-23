@@ -25,6 +25,7 @@ import { BranchPickupsPage } from '../features/branch/pages/BranchPickupsPage';
 import { BranchDetailsPage } from '../features/branch/pages/BranchDetailsPage';
 import { BranchShopLogisticsPage } from '../features/branch/pages/BranchShopLogisticsPage';
 import { BranchDeliveriesCashPage } from '../features/branch/pages/BranchDeliveriesCashPage';
+import { BranchDamageReportsPage } from '../features/branch/pages/BranchDamageReportsPage';
 import { BranchStaffPage } from '../features/branch/pages/BranchStaffPage';
 import { DeliveryTasksPage } from '../features/delivery/pages/DeliveryTasksPage';
 
@@ -66,6 +67,7 @@ export const AppRoutes = () => {
           <Route path="details" element={<BranchDetailsPage />} />
           <Route path="shops" element={<BranchShopLogisticsPage />} />
           <Route path="deliveries" element={<BranchDeliveriesCashPage />} />
+          <Route path="damage-reports" element={<BranchDamageReportsPage />} />
           <Route path="staff" element={<BranchStaffPage />} />
         </Route>
       </Route>

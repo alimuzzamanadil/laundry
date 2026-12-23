@@ -18,6 +18,7 @@ function resolveNotificationRoute(notif, role) {
     if (['NEW_ORDER', 'PICKUP_RETURNED'].includes(type)) return '/branch';
     if (['SHOP_REJECTED', 'READY_FOR_COLLECTION', 'SHOP_COLLECTION_RETURNED'].includes(type)) return '/branch/shops';
     if (['CASH_HANDOVER_PENDING'].includes(type)) return '/branch/deliveries';
+    if (['DAMAGE_REPORT', 'DAMAGE_VERIFIED'].includes(type)) return '/branch/damage-reports';
     return '/branch';
   }
   if (role === 'ADMIN') {

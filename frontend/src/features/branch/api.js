@@ -32,4 +32,6 @@ export const branchApi = {
   verifyCashHandover: (id, payload) => apiClient.post(`/payments/handovers/${id}/verify`, payload),
   getBranchReport: () => apiClient.get('/reports/branch'),
   getMyBranches: () => apiClient.get('/branches'),
+  getDamageReports: (params) => apiClient.get('/damage-reports', { params }),
+  respondDamageReport: (id, payload) => apiClient.patch(`/damage-reports/${id}/respond`, payload),
 };

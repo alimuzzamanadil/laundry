@@ -165,11 +165,20 @@ export const ordersRepository = {
       [orderId]
     );
 
+    const damageRes = await query(
+      `SELECT dr.*, u.name AS responded_by_name
+       FROM damage_reports dr
+       LEFT JOIN users u ON dr.responded_by = u.id
+       WHERE dr.order_id = $1`,
+      [orderId]
+    );
+
     return {
       ...orderRes.rows[0],
       items: itemsRes.rows,
       timeline: historyRes.rows,
       review: reviewRes.rows[0] || null,
+      damage_report: damageRes.rows[0] || null,
     };
   },
 

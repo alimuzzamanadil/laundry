@@ -15,6 +15,7 @@ import shopCollectionRoutes from './modules/shopCollection/index.js';
 import paymentsRoutes from './modules/payments/index.js';
 import notificationsRoutes from './modules/notifications/index.js';
 import reportsRoutes from './modules/reports/index.js';
+import damageReportsRoutes from './modules/damageReports/index.js';
 
 const router = Router();
 
@@ -38,5 +39,6 @@ router.use('/shop-collection', shopCollectionRoutes);
 router.use('/payments', paymentsRoutes);
 router.use('/notifications', notificationsRoutes);
 router.use('/reports', reportsRoutes);
+router.use('/damage-reports', damageReportsRoutes);
 
 export default router;

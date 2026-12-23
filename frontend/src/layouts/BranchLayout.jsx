@@ -6,6 +6,7 @@ const BRANCH_NAV_LINKS = [
   { label: 'Pickup Operations', path: '/branch' },
   { label: 'Shop Logistics', path: '/branch/shops' },
   { label: 'Deliveries & Cash', path: '/branch/deliveries' },
+  { label: 'Damage & Refunds', path: '/branch/damage-reports' },
   { label: 'Delivery Staff', path: '/branch/staff' },
   { label: 'Customer Portal', path: '/' },
 ];
