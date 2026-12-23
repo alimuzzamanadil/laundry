@@ -14,6 +14,7 @@ export const OrderForm = ({ onSubmit, loading, initialShop = null, preselectedSe
   const [shopSearch, setShopSearch] = useState('');
   const [serviceFilter, setServiceFilter] = useState('');
   const [selectedShopId, setSelectedShopId] = useState(initialShop?.id || '');
+  const [showShopPicker, setShowShopPicker] = useState(!initialShop);
   const [selectedItems, setSelectedItems] = useState({});
 
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -57,9 +58,6 @@ export const OrderForm = ({ onSubmit, loading, initialShop = null, preselectedSe
         });
         const list = Array.from(uniqueMap.values());
         setShops(list);
-        if (!initialShop && list.length > 0 && !selectedShopId) {
-          setSelectedShopId(list[0].id);
-        }
       })
       .finally(() => setShopsLoading(false));
 
@@ -377,152 +375,205 @@ export const OrderForm = ({ onSubmit, loading, initialShop = null, preselectedSe
       <section className="bg-white p-6 border border-slate-200 rounded-xl shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <h3 className="font-bold text-slate-900 text-base">1. Select Laundry Shop</h3>
-            <p className="text-xs text-slate-500">Choose one shop per order ({filteredShops.length} available)</p>
+            <h3 className="font-bold text-slate-900 text-base">1. Selected Laundry Shop</h3>
+            <p className="text-xs text-slate-500">
+              {activeShop && !showShopPicker
+                ? 'One shop per order — ready to choose services below'
+                : `Choose one shop per order (${filteredShops.length} available)`}
+            </p>
           </div>
-          {activeShop && (
-            <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-800 font-medium">
-              <CheckCircle2 size={14} className="text-emerald-600" />
-              <span>
-                Selected: <strong>{activeShop.name}</strong>
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={shopSearch}
-              onChange={(e) => setShopSearch(e.target.value)}
-              placeholder="Search shops by name or address..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-sm focus:border-primary-500 focus:bg-white focus:outline-none"
-            />
-          </div>
-          {allServiceNames.length > 0 && (
-            <select
-              value={serviceFilter}
-              onChange={(e) => setServiceFilter(e.target.value)}
-              aria-label="Filter by service"
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-primary-500 focus:outline-none"
+          {activeShop && !showShopPicker && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowShopPicker(true)}
             >
-              <option value="">All Services</option>
-              {allServiceNames.map((name) => (
-                <option key={name} value={name}>{name}</option>
-              ))}
-            </select>
+              Change Shop
+            </Button>
           )}
         </div>
 
-        {shopsLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[1, 2].map((i) => (
-              <div key={i} className="h-36 rounded-xl border border-slate-200 bg-slate-50 animate-pulse" />
-            ))}
-          </div>
-        ) : filteredShops.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
-            No matching laundry shops found. Try clearing your search or service filter.
+        {activeShop && !showShopPicker ? (
+          <div className="rounded-xl border border-emerald-600 bg-emerald-50/40 p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Store size={20} />
+              </div>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-slate-900 text-sm">{activeShop.name}</p>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <CheckCircle2 size={11} /> Selected
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 flex items-center gap-1">
+                  <MapPin size={12} className="shrink-0 text-slate-400" />
+                  {activeShop.location}
+                </p>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                  {activeShop.rating != null && (
+                    <span className="inline-flex items-center gap-1 font-medium text-slate-800">
+                      <Star size={12} className="text-amber-400 fill-amber-400" />
+                      {Number(activeShop.rating).toFixed(1)}
+                    </span>
+                  )}
+                  {activeShop.turnaround && (
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={12} className="text-slate-400" />
+                      {activeShop.turnaround}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-slate-500">
+                    <Truck size={12} className="text-slate-400" />
+                    Distance-based delivery
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         ) : (
-          <div role="radiogroup" aria-label="Laundry shops" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredShops.map((shop) => {
-              const isSelected = shop.id === selectedShopId;
-              const fee = Number(shop.delivery_fee || 0);
-              const srvPreview = (shop.services || []).slice(0, 3);
-              const extraCount = Math.max(0, (shop.services || []).length - 3);
-
-              return (
-                <button
-                  key={shop.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  onClick={() => {
-                    if (shop.id !== selectedShopId) {
-                      setSelectedShopId(shop.id);
-                      setSelectedItems({});
-                    }
-                  }}
-                  className={`text-left rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                    isSelected
-                      ? 'border-emerald-600 bg-emerald-50/40 ring-2 ring-emerald-500/20 shadow-sm'
-                      : 'border-slate-200 bg-white hover:border-primary-300 hover:shadow-sm'
-                  }`}
+          <>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={shopSearch}
+                  onChange={(e) => setShopSearch(e.target.value)}
+                  placeholder="Search shops by name or address..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-sm focus:border-primary-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              {allServiceNames.length > 0 && (
+                <select
+                  value={serviceFilter}
+                  onChange={(e) => setServiceFilter(e.target.value)}
+                  aria-label="Filter by service"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-primary-500 focus:outline-none"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-2.5">
-                        <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                            isSelected ? 'bg-emerald-600 text-white' : 'bg-primary-50 text-primary-600'
-                          }`}
-                        >
-                          <Store size={18} />
-                        </div>
-                        <div>
-                          <p className="font-bold text-slate-900 text-sm leading-tight">{shop.name}</p>
-                          <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 line-clamp-1">
-                            <MapPin size={11} className="shrink-0" />
-                            {shop.location}
-                          </p>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[11px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${
-                          isSelected
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        }`}
-                      >
-                        {isSelected ? 'Selected' : 'Available'}
-                      </span>
-                    </div>
+                  <option value="">All Services</option>
+                  {allServiceNames.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              )}
+              {activeShop && (
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowShopPicker(false)}>
+                  Keep Selected
+                </Button>
+              )}
+            </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                      {shop.rating != null && (
-                        <span className="inline-flex items-center gap-1 font-medium text-slate-800">
-                          <Star size={12} className="text-amber-400 fill-amber-400" />
-                          {Number(shop.rating).toFixed(1)}
-                          {shop.review_count > 0 && (
-                            <span className="text-slate-400">({shop.review_count})</span>
-                          )}
-                        </span>
-                      )}
-                      {shop.turnaround && (
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={12} className="text-slate-400" />
-                          {shop.turnaround}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 text-slate-500">
-                        <Truck size={12} className="text-slate-400" />
-                        Distance-based delivery
-                      </span>
-                    </div>
+            {shopsLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[1, 2].map((i) => (
+                  <div key={i} className="h-36 rounded-xl border border-slate-200 bg-slate-50 animate-pulse" />
+                ))}
+              </div>
+            ) : filteredShops.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
+                No matching laundry shops found. Try clearing your search or service filter.
+              </div>
+            ) : (
+              <div role="radiogroup" aria-label="Laundry shops" className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredShops.map((shop) => {
+                  const isSelected = shop.id === selectedShopId;
+                  const srvPreview = (shop.services || []).slice(0, 3);
+                  const extraCount = Math.max(0, (shop.services || []).length - 3);
 
-                    {srvPreview.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {srvPreview.map((srv) => (
+                  return (
+                    <button
+                      key={shop.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => {
+                        if (shop.id !== selectedShopId) {
+                          setSelectedShopId(shop.id);
+                          setSelectedItems({});
+                        }
+                        setShowShopPicker(false);
+                      }}
+                      className={`text-left rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                        isSelected
+                          ? 'border-emerald-600 bg-emerald-50/40 ring-2 ring-emerald-500/20 shadow-sm'
+                          : 'border-slate-200 bg-white hover:border-primary-300 hover:shadow-sm'
+                      }`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <div
+                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                isSelected ? 'bg-emerald-600 text-white' : 'bg-primary-50 text-primary-600'
+                              }`}
+                            >
+                              <Store size={18} />
+                            </div>
+                            <div>
+                              <p className="font-bold text-slate-900 text-sm leading-tight">{shop.name}</p>
+                              <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 line-clamp-1">
+                                <MapPin size={11} className="shrink-0" />
+                                {shop.location}
+                              </p>
+                            </div>
+                          </div>
                           <span
-                            key={srv.service_id}
-                            className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
+                            className={`text-[11px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            }`}
                           >
-                            {srv.name} (${Number(srv.price).toFixed(2)})
+                            {isSelected ? 'Selected' : 'Select'}
                           </span>
-                        ))}
-                        {extraCount > 0 && (
-                          <span className="text-[11px] text-slate-500 px-1">+{extraCount} more</span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                          {shop.rating != null && (
+                            <span className="inline-flex items-center gap-1 font-medium text-slate-800">
+                              <Star size={12} className="text-amber-400 fill-amber-400" />
+                              {Number(shop.rating).toFixed(1)}
+                              {shop.review_count > 0 && (
+                                <span className="text-slate-400">({shop.review_count})</span>
+                              )}
+                            </span>
+                          )}
+                          {shop.turnaround && (
+                            <span className="inline-flex items-center gap-1">
+                              <Clock size={12} className="text-slate-400" />
+                              {shop.turnaround}
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1 text-slate-500">
+                            <Truck size={12} className="text-slate-400" />
+                            Distance-based delivery
+                          </span>
+                        </div>
+
+                        {srvPreview.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {srvPreview.map((srv) => (
+                              <span
+                                key={srv.service_id}
+                                className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
+                              >
+                                {srv.name} (${Number(srv.price).toFixed(2)})
+                              </span>
+                            ))}
+                            {extraCount > 0 && (
+                              <span className="text-[11px] text-slate-500 px-1">+{extraCount} more</span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </section>
 
