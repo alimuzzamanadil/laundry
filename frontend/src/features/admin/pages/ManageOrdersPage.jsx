@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from '../api';
 import { OrdersTable } from '../components/OrdersTable';
-import { StatusUpdater } from '../components/StatusUpdater';
 import { Input } from '../../../components/Input';
 
 export const ManageOrdersPage = () => {
   const [orders, setOrders] = useState([]);
-  const [selectedOrder, setSelectedOrder] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -23,22 +20,14 @@ export const ManageOrdersPage = () => {
     loadOrders();
   }, [search]);
 
-  const handleOpenModal = (order) => {
-    setSelectedOrder(order);
-    setIsModalOpen(true);
-  };
-
-  const handleUpdateStatus = async (orderId, payload) => {
-    await adminApi.updateOrderStatus(orderId, payload);
-    loadOrders();
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Manage All Orders</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Filter, inspect, and update laundry order statuses</p>
+          <h1 className="text-2xl font-bold text-slate-900">Monitor All Orders</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Platform-wide order monitoring across all branches and laundry shops (status updates are managed by Branch Managers)
+          </p>
         </div>
         <div className="w-72">
           <Input
@@ -54,15 +43,8 @@ export const ManageOrdersPage = () => {
       ) : orders.length === 0 ? (
         <p className="text-sm text-slate-500 bg-white p-8 rounded-xl border text-center">No orders found.</p>
       ) : (
-        <OrdersTable orders={orders} onOpenStatusModal={handleOpenModal} />
+        <OrdersTable orders={orders} />
       )}
-
-      <StatusUpdater
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        order={selectedOrder}
-        onUpdate={handleUpdateStatus}
-      />
     </div>
   );
 };

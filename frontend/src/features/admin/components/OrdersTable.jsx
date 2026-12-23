@@ -1,7 +1,6 @@
 import React from 'react';
-import { Button } from '../../../components/Button';
 
-export const OrdersTable = ({ orders, onOpenStatusModal }) => {
+export const OrdersTable = ({ orders }) => {
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
@@ -10,10 +9,10 @@ export const OrdersTable = ({ orders, onOpenStatusModal }) => {
             <tr>
               <th className="px-5 py-3">Order ID</th>
               <th className="px-5 py-3">Customer</th>
+              <th className="px-5 py-3">Branch &amp; Shop</th>
               <th className="px-5 py-3">Pickup Date</th>
               <th className="px-5 py-3">Total</th>
               <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -27,6 +26,10 @@ export const OrdersTable = ({ orders, onOpenStatusModal }) => {
                   <p className="text-xs text-slate-400">{o.customer_phone || o.customer_email}</p>
                 </td>
                 <td className="px-5 py-4 text-xs">
+                  <p className="font-medium text-slate-800">{o.branch_name || 'Unassigned'}</p>
+                  <p className="text-slate-400">{o.shop_name || 'N/A'}</p>
+                </td>
+                <td className="px-5 py-4 text-xs">
                   {new Date(o.pickup_date).toLocaleDateString()}
                 </td>
                 <td className="px-5 py-4 font-semibold text-slate-900">
@@ -36,11 +39,6 @@ export const OrdersTable = ({ orders, onOpenStatusModal }) => {
                   <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-slate-100 text-slate-800">
                     {o.status}
                   </span>
-                </td>
-                <td className="px-5 py-4 text-right">
-                  <Button size="sm" variant="outline" onClick={() => onOpenStatusModal(o)}>
-                    Update Status
-                  </Button>
                 </td>
               </tr>
             ))}

@@ -33,9 +33,14 @@ export const adminService = {
   },
 
   async getAllOrders({ status, search } = {}) {
-    let sql = `SELECT o.*, u.name as customer_name, u.email as customer_email, u.phone as customer_phone
+    let sql = `SELECT o.*,
+                      u.name as customer_name, u.email as customer_email, u.phone as customer_phone,
+                      b.name as branch_name,
+                      sh.name as shop_name
                FROM orders o
-               JOIN users u ON o.user_id = u.id`;
+               JOIN users u ON o.user_id = u.id
+               LEFT JOIN branches b ON o.branch_id = b.id
+               LEFT JOIN shops sh ON o.shop_id = sh.id`;
     const params = [];
     const conditions = [];
 

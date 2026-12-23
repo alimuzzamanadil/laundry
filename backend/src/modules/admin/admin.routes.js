@@ -26,7 +26,6 @@ router.use(authenticate, authorize('ADMIN'));
 
 router.get('/dashboard', adminController.getStats);
 router.get('/orders', adminController.getOrders);
-router.patch('/orders/:id/status', adminController.updateOrderStatus);
 router.get('/staff', adminController.getStaff);
 router.post('/staff', validate(registerSchema), adminController.createStaff);
 router.get('/managers', adminController.getManagers);
